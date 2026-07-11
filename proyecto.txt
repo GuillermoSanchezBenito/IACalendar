@@ -1,0 +1,100 @@
+================================================================================
+PROYECTO: APLICACIÓN DE CALENDARIO INTELIGENTE LOCAL (MVP)
+================================================================================
+
+Este documento detalla la arquitectura, el diseño y las tecnologías para el desarrollo
+de una aplicación de calendario inteligente que se ejecuta completamente en local.
+El sistema combina optimización matemática (para la generación determinista de horarios)
+con Inteligencia Artificial local (para actuar como asistente consultivo, evaluar
+prioridades, detectar sobrecargas y ofrecer recomendaciones personalizadas).
+
+--------------------------------------------------------------------------------
+1. ARQUITECTURA GENERAL
+--------------------------------------------------------------------------------
+
+La arquitectura está claramente dividida en tres capas para garantizar su escalabilidad:
+
+   ┌─────────────────────────────────────────┐
+   │                Frontend                 │
+   │      React + TypeScript + Vite          │
+   ├─────────────────────────────────────────┤
+   │ - Vista semanal interactiva             │
+   │ - Drag & drop de eventos (FullCalendar)  │
+   │ - Dashboard de estado de ánimo / energía│
+   └────────────────────┬────────────────────┘
+                        │
+                        ▼
+   ┌─────────────────────────────────────────┐
+   │                Backend                  │
+   │            FastAPI (Python)             │
+   ├─────────────────────────────────────────┤
+   │ - APIs de CRUD de eventos/preferencias  │
+   │ - Orquestación de lógica de negocio     │
+   └────────────────────┬────────────────────┘
+                        │
+         ┌──────────────┼──────────────┐
+         ▼              ▼              ▼
+   ┌───────────┐  ┌───────────┐  ┌───────────┐
+   │  SQLite   │  │  Ollama   │  │  Motor    │
+   │  Base de  │  │    LLM    │  │  Horarios │
+   │   Datos   │  │  (Local)  │  │ (OR-Tools)│
+   └───────────┘  └───────────┘  └───────────┘
+
+La IA no calcula el horario directamente. El algoritmo de optimización (Google OR-Tools)
+encuentra las combinaciones factibles que respetan las restricciones rígidas, y la IA
+(Ollama) procesa el resultado en lenguaje natural para aconsejar, adaptar y sugerir mejoras.
+
+--------------------------------------------------------------------------------
+2. COMPONENTES CLAVE
+--------------------------------------------------------------------------------
+
+A. Motor de Planificación (Google OR-Tools)
+   - Resuelve el problema de satisfacción de restricciones (CSP) y optimización lineal.
+   - Genera el calendario inicial priorizando restricciones duras (trabajo, clases)
+     y optimizando restricciones blandas.
+
+B. IA Local (Ollama)
+   - API expuesta: POST http://localhost:11434/api/chat
+   - Modelos recomendados: Qwen 2.5/3, Llama 3/3.1, Gemma 2/3 (quantizados a 4-bit/8-bit).
+   - Rol:
+     * Analiza ventajas e inconvenientes del horario generado.
+     * Propone mejoras cualitativas en lenguaje natural (ej. "Muevo el gimnasio porque el lunes tienes mucha carga mental").
+     * Traduce lenguaje natural a llamadas de herramientas (Function Calling) como
+       crear_evento(), mover_evento(), buscar_huecos().
+
+C. Base de Datos (SQLite)
+   Tablas principales para el MVP:
+   - users: Perfil del usuario y configuración.
+   - events: Eventos concretos programados con fecha y hora.
+   - habits: Rutinas recurrentes (ej. Gimnasio 3 veces por semana) sin fecha/hora fijas.
+   - constraints: Restricciones duras y blandas.
+   - energy: Niveles de energía por hora/bloque.
+   - sleep: Registro de sueño diario (calidad, horas).
+   - goals: Objetivos semanales o mensuales.
+   - calendar: Estados o versiones del calendario.
+   - ai_history: Registro de sugerencias de la IA y si fueron aceptadas o rechazadas.
+
+--------------------------------------------------------------------------------
+3. FLUJO DE TRABAJO (USER EXPERIENCE FLOW)
+--------------------------------------------------------------------------------
+
+1. Entrada de datos: El usuario introduce sus horarios fijos (restricciones fijas) y
+   preferencias (restricciones blandas, metas como "estudiar 2 horas al día").
+2. Generación inicial: El backend usa Google OR-Tools para calcular un horario viable.
+3. Análisis de IA: Ollama recibe el horario actual + metas y devuelve un análisis
+   con sugerencias detalladas en lenguaje natural.
+4. Feedback de usuario: El usuario aprueba, modifica o rechaza los cambios.
+5. Aprendizaje: El sistema registra el comportamiento del usuario (eventos movidos,
+   cancelados o hábitos no cumplidos) para ajustar su perfil de energía y preferencias.
+
+--------------------------------------------------------------------------------
+4. TECNOLOGÍAS SUGERIDAS
+--------------------------------------------------------------------------------
+- Frontend: React + TypeScript + Vite
+  * Librería principal visual: FullCalendar / Tailwind CSS para estilos modernos.
+- Backend: FastAPI (Python 3.10+)
+  * ORM: SQLModel (combinación de SQLAlchemy y Pydantic)
+  * Planificador matemático: Google OR-Tools
+  * Tareas en segundo plano: APScheduler / Celery (opcional)
+- Base de datos: SQLite para desarrollo local sencillo.
+- IA: Servidor local de Ollama.
